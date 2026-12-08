@@ -595,15 +595,16 @@ function loop(){requestAnimationFrame(loop);if(!renderer)return;const dt=Math.mi
  if(window.__animals)__animals.forEach(a=>{const q=t*a.sp+a.ph;const nx=a.cx+Math.sin(q)*a.rx,nz=a.cz+Math.sin(q*.7+1)*a.rz;const o=a.o;o.rotation.y=Math.atan2(nx-o.position.x,nz-o.position.z)-Math.PI/2;o.position.x=nx;o.position.z=nz;});
  if(window.__water)__water.material.emissive.setHSL(.58,.6,.08+Math.sin(t*2)*.03);
  /* Nähe */
- nearSt=null;for(const st of STATIONS){if(p.distanceTo(people[st.id].g.position)<2.8){nearSt=st;break;}}if(!nearSt)for(const gm of GAMES){if(p.distanceTo(gm.obj.g.position)<2.8){nearSt=gm;break;}}
- $('talk').style.display=nearSt&&!busy()?'block':'none';$('talk').textContent=nearSt&&GAMES.includes(nearSt)?'🎮 Spielen':'💬 Sprechen';
+ nearSt=null;{const nx=nextSt();if(nx&&p.distanceTo(people[nx.id].g.position)<3.2)nearSt=nx;}
+ if(!nearSt)for(const st of STATIONS){if(p.distanceTo(people[st.id].g.position)<3){nearSt=st;break;}}if(!nearSt)for(const gm of GAMES){if(p.distanceTo(gm.obj.g.position)<3){nearSt=gm;break;}}
+ {const tb=$('talk'),show=nearSt&&!busy()?'block':'none',txt=nearSt&&GAMES.includes(nearSt)?'🎮 Spielen':'💬 Sprechen';if(tb.style.display!==show)tb.style.display=show;if(tb.textContent!==txt)tb.textContent=txt;}
  GAMES.forEach(gm=>{if(S.unlocked[gm.id])gm.obj.ico.position.y=2.9+Math.sin(t*3)*.12;});
  const n=nextSt();if(n){const q=people[n.id].g.position;beam.visible=true;beam.position.set(q.x,7,q.z);beam.material.opacity=.16+Math.sin(t*3)*.07;people[n.id].ic.position.y=3.95+Math.sin(t*4)*.15;}else beam.visible=false;
  if(millWheel)millWheel.rotation.x+=dt*.8;
  renderer.render(scene,camera);
  if((t*10|0)%3===0)drawMini();}
 function angDiff(a,b){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;}
-$('talk').onclick=()=>{if(nearSt)tryTarget(nearSt);};
+let talkT=0;const talkGo=e=>{e.preventDefault();const now=performance.now();if(now-talkT<400)return;talkT=now;if(nearSt&&!busy())tryTarget(nearSt);};$('talk').addEventListener('pointerup',talkGo);$('talk').addEventListener('click',talkGo);
 $('bWay').onclick=()=>{goWay();toast('🧭 Ich bringe dich hin!');};
 $('bFs').onclick=()=>{try{const d=document.documentElement;if(!document.fullscreenElement){const f=d.requestFullscreen||d.webkitRequestFullscreen;const r=f&&f.call(d);if(r&&r.catch)r.catch(()=>toast('Vollbild geht hier nicht.'));if(!f)toast('Vollbild geht hier nicht.');}else document.exitFullscreen();}catch(e){toast('Vollbild geht hier nicht.');}};
 
