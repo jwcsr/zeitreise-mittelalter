@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Zeitreise nach Hohenbach</title>
+<meta name="claude:search" content="Ein 3D-Lernspiel für Geschichte Klasse 7 zum Leben im Mittelalter. Man läuft als Zeitreisende Person durch ein Dorf um 1150 mit Burg, Kloster, Feldern und Mühle, spricht mit neun Menschen und löst Antipp-Aufgaben zu Ständen, Lehnswesen, Bauern, Kloster und Burg. Am Ende gibt es eine Urkunde mit Sternen und Wörtern zum Üben, dazu Bonus-Spiele wie Bogenschießen und Ritterturnier.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Uncial+Antiqua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: freundlich, abenteuerlich, für schwache Leser – kurze Sätze, große Knöpfe.
+   IDEA: eine Zeitreise in ein Dorf um 1150; Dialogkarten wie Pergament, Urkunde mit Siegel.
+   PICTURE: das begehbare 3D-Dorf füllt den ganzen Bildschirm.
+   COLOUR/TYPE: Pergament #f4e7cc, Tinte #3a2614, Waldgrün #2f5d3a, Siegelrot #a4161a, Gold #c8962c; Uncial Antiqua für Titel, Nunito für Text.
+   LAYOUT: Vollbild-Spielfläche, HUD oben, Joystick unten links, Karten als Overlay. */
+:root{color-scheme:light dark;--parch:light-dark(#f4e7cc,#2a2218);--parch2:light-dark(#ead8b1,#3a2f22);--ink:light-dark(#3a2614,#f1e4c8);--soft:light-dark(#7a5c3c,#c9b48e);--green:#2f7a45;--red:#a4161a;--gold:#c8962c;--line:light-dark(#c9ad7a,#5c4a33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#9cc7e4,#cfe3b0);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:20;background:rgba(30,20,10,.45)}
+.ov.on{display:flex}
+.card{background:var(--parch);color:var(--ink);border:3px solid var(--line);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.35);width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;touch-action:pan-y;user-select:text}
+.card h1,.card h2{font-family:'Uncial Antiqua',Georgia,serif;font-weight:400;line-height:1.1;margin:0 0 8px;color:var(--red)}
+.card h1{font-size:clamp(30px,6vw,46px)}.card h2{font-size:26px}
+.pad{padding:22px clamp(18px,4vw,30px)}
+.btn{min-height:48px;padding:10px 20px;border-radius:14px;border:0;font-weight:800;font-size:17px;background:var(--red);color:#fff;box-shadow:0 4px 0 #6d0e10}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #6d0e10}
+.btn.alt{background:var(--parch2);color:var(--ink);box-shadow:0 4px 0 var(--line)}
+.btn:focus-visible,.opt:focus-visible,.term:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--soft);font-size:15px}
+input.name{font:inherit;font-size:18px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:#fff;color:#3a2614;width:min(320px,100%)}
+</style>
+
+<canvas id="cv"></canvas>
+
+<!-- Start -->
+<div class="ov on" id="start"><div class="card"><div class="pad">
+<h1>Zeitreise nach Hohenbach</h1>
+<p style="font-weight:800;margin:0 0 10px">Geschichte Klasse 7 · Leben im Mittelalter · Jahr 1150</p>
+<p>Du reist mit einer Zeitmaschine ins Mittelalter. Du landest im Dorf <b>Hohenbach</b>. Hier gibt es eine Burg, ein Kloster, Felder und eine Mühle.</p>
+<p>Triff <b>9 Menschen</b>. Hör ihnen zu und löse ihre Aufgaben – nur durch <b>Antippen</b>, ohne Schreiben. Am Ende bekommst du eine <b>Urkunde</b>.</p>
+<ul style="margin:0 0 12px;padding-left:20px">
+<li>🕹️ <b>Laufen:</b> Joystick unten links – oder Tasten W A S D / Pfeile</li>
+<li>👆 <b>Hinlaufen:</b> auf den Boden oder eine Person tippen</li>
+<li>🧭 <b>Weg zeigen:</b> der Knopf oben läuft dich zur nächsten Person</li>
+<li>🔴 <b>Rote Wörter:</b> antippen – dann siehst du die Erklärung</li>
+<li>🔊 <b>Vorlesen:</b> Lautsprecher antippen</li>
+</ul>
+<p class="row"><label for="nm" style="font-weight:800">Dein Vorname (für die Urkunde):</label><input class="name" id="nm" maxlength="24" autocomplete="off" placeholder="z. B. Lena"></p>
+<p class="row" style="margin-top:14px"><button class="btn alt" id="bTest">🔊 Ton testen</button><button class="btn" id="bGo">Los geht's ▶</button></p>
+<p class="muted" id="loadMsg">Dauer: ca. 15–20 Minuten.</p>
+</div></div></div>
+
+<!-- HUD -->
+<style>
+#hud{position:fixed;left:0;right:0;top:0;display:none;gap:8px;align-items:flex-start;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 10px 0;z-index:10;pointer-events:none}
+#hud.on{display:flex}
+.pill{pointer-events:auto;background:rgba(244,231,204,.95);color:#3a2614;border:2px solid #c9ad7a;border-radius:14px;padding:6px 12px;font-weight:800;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#goal{text-align:center;max-width:46vw}
+#goal small{display:block;font-weight:700;color:#7a5c3c;font-size:13px}
+.hb{pointer-events:auto;width:48px;height:48px;border-radius:14px;border:2px solid #c9ad7a;background:rgba(244,231,204,.95);font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+#mini{pointer-events:auto;border:2px solid #c9ad7a;border-radius:12px;background:#cfe3b0;display:block;margin-top:8px;width:150px;height:112px}
+#joy{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:rgba(244,231,204,.35);border:3px solid rgba(244,231,204,.9);display:none;z-index:10;touch-action:none}
+#joy.on{display:block}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+#talk{position:fixed;right:18px;bottom:max(22px,env(safe-area-inset-bottom));z-index:10;display:none;font-size:19px}
+#bonus{position:fixed;right:18px;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 64px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:10}
+#bonus .btn{min-height:44px;font-size:15px;padding:8px 14px;background:#c8962c;box-shadow:0 4px 0 #7d5c15}
+#toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:#3a2614;color:#f4e7cc;padding:10px 18px;border-radius:14px;font-weight:800;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+@media(max-width:600px){#goal{max-width:none;flex:1}#mini{width:110px;height:82px}}
+</style>
+<div id="hud">
+ <div class="pill" id="stat">⭐ 0 · 0/9 · ⏱ 0:00</div>
+ <div class="pill" id="goal">Nächstes Ziel<small></small></div>
+ <div style="display:flex;flex-direction:column;align-items:flex-end;pointer-events:none">
+  <div class="row" style="gap:6px;pointer-events:none"><button class="hb" id="bWay" title="Weg zeigen" aria-label="Weg zur nächsten Person zeigen">🧭</button><button class="hb" id="bFs" title="Vollbild" aria-label="Vollbild">⛶</button></div>
+  <canvas id="mini" width="300" height="224" aria-label="Karte"></canvas>
+ </div>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<button class="btn" id="talk">💬 Sprechen</button>
+<div id="bonus"></div>
+<div id="toast"></div>
+
+<!-- Dialog -->
+<style>
+#dlg .card{width:min(760px,100%)}
+.who{display:flex;gap:14px;align-items:center;padding:16px clamp(16px,4vw,26px);background:var(--parch2);border-bottom:2px solid var(--line)}
+.ava{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-size:34px;background:#fff8e6;border:3px solid var(--gold);flex:none}
+.who b{font-size:20px;display:block;line-height:1.2}
+.who span{font-size:14px;color:var(--soft);font-weight:700}
+.say{font-size:19px;line-height:1.5;margin:0 0 6px}
+.term{display:inline;border:0;background:none;padding:0;color:var(--red);font-weight:900;text-decoration:underline dotted 2px;text-underline-offset:3px;font-size:inherit}
+.tip{margin:10px 0;padding:10px 14px;border-left:5px solid var(--red);background:#fff8e6;color:#3a2614;border-radius:8px;font-size:16px}
+.spk{border:0;background:var(--parch2);border-radius:50%;width:40px;height:40px;font-size:19px;flex:none;vertical-align:middle}
+.prog{display:flex;gap:5px;margin:2px 0 12px}.prog i{flex:1;height:7px;border-radius:4px;background:var(--line)}.prog i.ok{background:var(--green)}.prog i.no{background:var(--red)}.prog i.cur{background:var(--gold)}
+.q{font-size:20px;font-weight:800;margin:4px 0 14px;line-height:1.35}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.opt{min-height:54px;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:#fffaf0;color:#3a2614;font-weight:800;font-size:17px;text-align:left}
+.opt.ok{background:#d8f0d8;border-color:var(--green)}.opt.no{background:#f7d4d4;border-color:var(--red)}.opt.sel{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.opt:disabled{cursor:default}
+.mcols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mcols>div{display:flex;flex-direction:column;gap:10px}
+.slots{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.slot{min-height:46px;border:2px dashed var(--line);border-radius:12px;padding:10px 14px;font-weight:800;display:flex;gap:10px;align-items:center}
+.slot.f{border-style:solid;background:#d8f0d8;border-color:var(--green);color:#2c3e1f}
+.fb{margin:14px 0 0;padding:12px 14px;border-radius:12px;font-weight:800}
+.fb.ok{background:#d8f0d8;color:#1f4d2a}.fb.no{background:#f7d4d4;color:#6d0e10}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px clamp(16px,4vw,26px);border-top:2px solid var(--line)}
+.stars{font-size:38px;letter-spacing:4px}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+</style>
+<div class="ov" id="dlg"><div class="card" role="dialog" aria-modal="true">
+ <div class="who"><div class="ava" id="dAva"></div><div><b id="dName"></b><span id="dRole"></span></div></div>
+ <div class="pad" id="dBody"></div>
+ <div class="foot"><span class="muted" id="dStep"></span><button class="btn" id="dNext">Weiter ▶</button></div>
+</div></div>
+
+<!-- Minigame -->
+<style>
+#mg .card{width:min(640px,100%)}
+#mgc{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#bfe0f5;border-radius:12px;touch-action:none}
+</style>
+<div class="ov" id="mg"><div class="card"><div class="pad">
+ <h2 id="mgT"></h2><p id="mgD" style="margin:0 0 10px"></p>
+ <canvas id="mgc" width="640" height="480"></canvas>
+ <p class="row" style="justify-content:space-between;margin:12px 0 0"><b id="mgS"></b><button class="btn alt" id="mgX">Zurück ins Dorf</button></p>
+</div></div></div>
+
+<!-- Urkunde -->
+<style>
+#end .card{width:min(780px,100%);background:linear-gradient(#f7ecd4,#efdcb4);border:6px double #8a6a3a;color:#3a2614}
+.seal{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;text-align:center;font-size:13px;line-height:1.1;box-shadow:inset 0 0 0 4px rgba(255,255,255,.35),0 4px 10px rgba(0,0,0,.3);flex:none;padding:8px}
+table.r{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+table.r td,table.r th{padding:6px 8px;border-bottom:1px solid #c9ad7a;text-align:left}
+table.r td.n{text-align:right;white-space:nowrap}
+.rev li{margin:4px 0}
+</style>
+<div class="ov" id="end"><div class="card"><div class="pad" id="endBody"></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/* ================= DATEN ================= */
+const GLOSS={
+'Königs':'Der König herrscht über ein ganzes Reich.','König':'Der König herrscht über ein ganzes Reich.',
+'Kaiser':'Der höchste Herrscher – über allen Königen. Der Papst setzte ihm die Krone auf.',
+'Papst':'Das Oberhaupt der Kirche. Er lebt in Rom.','Karl der Große':'Ein Frankenkönig. Im Jahr 800 wurde er Kaiser.',
+'Hauptstadt':'Die wichtigste Stadt, in der der Herrscher wohnt. Im Mittelalter gab es keine.',
+'Pfalzen':'Große Königshöfe. Dort wohnte der König auf seiner Reise durch das Reich.',
+'Lehen':'Land, das ein Herr verleiht. Er kann es zurückholen.','Vasall':'Jemand, der ein Lehen bekommt. Er muss treu sein und im Krieg helfen.',
+'treu':'Man hält zu jemandem und hilft ihm immer.','Bischöfe':'Wichtige Männer der Kirche. Sie leiten die Kirche in einer Gegend.',
+'Bann':'Der Ausschluss aus der Kirche.','Canossa':'Eine Burg in Italien. Dort bat König Heinrich IV. im Jahr 1077 den Papst um Verzeihung.',
+'Wormser Konkordat':'Die Einigung zwischen Kaiser und Papst im Jahr 1122.',
+'Ständen':'Ein Stand ist eine Gruppe von Menschen: Klerus, Adel oder Bauern.','Stand':'Eine Gruppe von Menschen: Klerus, Adel oder Bauern.',
+'Grundherrn':'Ihm gehört das Land. Er gibt den Bauern Land und Schutz.','Abgaben':'Was die Bauern dem Grundherrn geben müssen: Getreide, Eier, Hühner.',
+'Frondienst':'Arbeit für den Grundherrn – ohne Lohn.','unfrei':'Ein unfreier Bauer darf nicht einfach wegziehen.',
+'pflügen':'Den Boden mit dem Pflug aufreißen.','säen':'Samen auf das Feld streuen.','ernten':'Das reife Getreide abschneiden und einsammeln.',
+'Pflug':'Ein Gerät, das den Boden aufreißt. Ochsen oder Pferde ziehen ihn.','Wassermühle':'Das Wasser dreht ein großes Rad. So wird Getreide zu Mehl gemahlen.',
+'Dreifelderwirtschaft':'Das Feld hat 3 Teile: Wintergetreide, Sommergetreide und Pause. Jedes Jahr wird getauscht.',
+'Mönch':'Ein Mann, der im Kloster lebt, betet und arbeitet.','Kloster':'Ein Ort, an dem Mönche oder Nonnen leben, beten und arbeiten.',
+'ora et labora':'Latein: „Bete und arbeite!“ – die Regel im Kloster.','Nonne':'Eine Frau, die im Kloster lebt, betet und arbeitet.',
+'Ritter':'Ein Krieger aus dem Adel. Er kämpft auf dem Pferd.','Page':'Ein Junge ab 7 Jahren. Er lernt am Hof eines Ritters.',
+'Knappe':'Ein Junge ab 14 Jahren. Er hilft einem Ritter und lernt kämpfen.','Ritterschlag':'Die Feier, bei der ein Knappe zum Ritter wird.',
+'Burg':'Ein festes Haus aus Stein. Es schützt die Menschen.','Burgherrin':'Die Frau des Burgherrn. Sie leitet den Haushalt der Burg.',
+'Ständepyramide':'Ein Bild der Stände: König oben, Klerus und Adel in der Mitte, Bauern unten.',
+'Klerus':'Alle Menschen der Kirche: Papst, Bischöfe, Priester, Mönche und Nonnen.','Adel':'Die Herren: Fürsten, Grafen und Ritter. Sie kämpfen und schützen.',
+'gerecht':'Fair: Alle werden gleich gut behandelt.','Urkunde':'Ein wichtiges Schreiben mit Siegel.'
+};
+/* erste Option ist immer richtig – wird beim Spielen gemischt */
+const STATIONS=[
+{id:'bote',name:'Bote Wilhelm',role:'Bote des Königs',emoji:'📜',place:'Dorfplatz',time:'7 Uhr',et:'Etappe 1',tile:[16,14],look:{c:0x2f5d9a,p:0x5a4030,h:0x6b4a2b,item:'scroll'},
+ intro:['Sei gegrüßt, Reisende aus der Zukunft! Ich bin Wilhelm, ein Bote des **Königs**.','Ich reite durch das ganze Reich und bringe Nachrichten.','Vor über 300 Jahren lebte ein berühmter Herrscher: **Karl der Große**.','Er führte viele Kriege. So wurde sein Reich riesig.','Weihnachten im Jahr 800 krönte ihn der **Papst** in Rom zum **Kaiser**.'],
+ outro:'Danke! Geh jetzt zum **Burgtor**. Graf Otto wartet dort auf dich.',
+ tasks:[
+  {type:'mc',q:'Wann wurde Karl zum Kaiser gekrönt?',opts:['im Jahr 800','im Jahr 1150','im Jahr 500','im Jahr 1077'],w:'Kaiser'},
+  {type:'mc',q:'Wer krönte Karl zum Kaiser?',opts:['der Papst','ein Ritter','ein Bauer','die Sachsen'],w:'Papst'},
+  {type:'gap',s:'Karl machte sein Reich größer. Er führte viele ___.',opts:['Kriege','Feste','Schulen','Märkte'],w:'Karl der Große'},
+  {type:'mc',q:'Was bekam der Papst von Karl?',opts:['Schutz','ein Schloss','ein Pferd','eine Krone'],w:'Papst'},
+  {type:'match',pairs:[['König','herrscht über ein Reich'],['Kaiser','höchster Herrscher'],['Papst','Oberhaupt der Kirche'],['krönen','die Krone aufsetzen']],w:'Kaiser'}]},
+{id:'graf',name:'Graf Otto',role:'Vasall des Königs',emoji:'🛡️',place:'Burgtor',time:'8 Uhr',et:'Etappe 2',tile:[25,12],look:{c:0x7a1f2b,p:0x2b2b33,h:0x3a2a1a,item:'shield'},
+ intro:['Ich bin Graf Otto. Mir gehört diese Burg – aber das Land habe ich vom König.','Es gibt keine **Hauptstadt**. Der König reist durch das Reich und wohnt in **Pfalzen**.','Das Reich ist zu groß für einen allein. Darum verleiht der König Land: ein **Lehen**.','Ich bekam ein Lehen. Darum bin ich sein **Vasall**. Ich muss ihm **treu** sein und im Krieg helfen.','Einen Teil meines Landes gebe ich weiter – an meine Ritter.'],
+ outro:'Geh weiter zur **Dorfkirche**. Pater Benedikt erzählt dir von einem großen Streit.',
+ tasks:[
+  {type:'mc',q:'Was ist ein Lehen?',opts:['Land, das ein Herr verleiht','eine Burg aus Stein','ein Pferd für Ritter','ein Fest im Dorf'],w:'Lehen'},
+  {type:'gap',s:'Wer ein Lehen bekommt, ist ein ___.',opts:['Vasall','Papst','Bauer','Mönch'],w:'Vasall'},
+  {type:'mc',q:'Was muss ein Vasall tun?',opts:['treu sein und im Krieg helfen','Bücher abschreiben','das Feld pflügen','den Papst wählen'],w:'Vasall'},
+  {type:'order',q:'Das Lehnswesen: Wer gibt wem Land? Tippe von oben nach unten.',items:['König','Graf (Vasall)','Ritter'],w:'Lehen'},
+  {type:'mc',q:'Wo wohnte der König auf seiner Reise?',opts:['in Pfalzen','in einer Hauptstadt','im Kloster','in einem Zelt'],w:'Pfalzen'}]},
+{id:'pater',name:'Pater Benedikt',role:'Priester',emoji:'✝️',place:'Dorfkirche',time:'9 Uhr',et:'Etappe 3',tile:[14,9],look:{c:0x222222,p:0x222222,h:0x9a9a9a,item:'cross'},
+ intro:['Gott zum Gruße! Ich bin Pater Benedikt, der Priester hier.','Vor 70 Jahren gab es einen großen Streit: Wer darf die **Bischöfe** einsetzen?','König Heinrich IV. sagte: Ich! Papst Gregor VII. sagte: Nur die Kirche!','Da schloss der Papst den König aus der Kirche aus. Das ist der **Bann**.','1077 stand Heinrich drei Tage barfuß im Schnee vor der Burg **Canossa** und bat um Verzeihung.','Erst 1122 einigten sich Kaiser und Papst im **Wormser Konkordat**.'],
+ outro:'Jetzt geh zum **Bauernhaus**. Grete arbeitet dort schon seit Sonnenaufgang.',
+ tasks:[
+  {type:'mc',q:'Worum stritten König und Papst?',opts:['wer die Bischöfe einsetzen darf','wem das Frankenreich gehört','wer die Kirche bauen darf','wer Kaiser wird'],w:'Bischöfe'},
+  {type:'gap',s:'Der Papst schloss Heinrich aus der Kirche aus. Das nennt man den ___.',opts:['Bann','Lehen','Frondienst','Ritterschlag'],w:'Bann'},
+  {type:'mc',q:'Warum war der Bann für Heinrich gefährlich?',opts:['Die Fürsten mussten ihm nicht mehr gehorchen.','Er durfte nicht mehr reiten.','Er musste ins Kloster.','Er verlor sein Pferd.'],w:'Bann'},
+  {type:'order',q:'Bring den Streit in die richtige Reihenfolge.',items:['Heinrich setzt Bischöfe ein','Der Papst verhängt den Bann','Heinrich geht nach Canossa','1122: Einigung in Worms'],w:'Canossa'},
+  {type:'listen',say:'Canossa',q:'Hör zu: Welches Wort hörst du?',opts:['Canossa','Kanone','Karosse','Kassel'],w:'Canossa'}]},
+{id:'grete',name:'Grete',role:'Bäuerin',emoji:'🧺',place:'Bauernhaus',time:'10 Uhr',et:'Etappe 4',tile:[7,16],look:{c:0x8a6a3a,p:0x6a5030,h:0xb8862b,item:'basket',dress:1},
+ intro:['Hallo! Ich bin Grete. Ich bin eine Bäuerin – so wie fast alle Menschen hier.','Die Menschen leben in drei **Ständen**: Die einen beten, die anderen kämpfen, wir arbeiten.','Das Land gehört unserem **Grundherrn**, Graf Otto. Er gibt uns Land und Schutz.','Dafür geben wir **Abgaben**: Getreide, Eier und Hühner.','Und wir arbeiten ohne Lohn auf seinen Feldern. Das ist der **Frondienst**.','Ich bin **unfrei**. Ich darf nicht einfach wegziehen.'],
+ outro:'Mein Mann Konrad ist auf dem **Feld**. Hilf ihm bitte!',
+ tasks:[
+  {type:'match',pairs:[['Klerus','betet'],['Adel','kämpft und schützt'],['Bauern','arbeiten und ernähren alle']],w:'Stand'},
+  {type:'mc',q:'Was gibt der Grundherr den Bauern?',opts:['Land und Schutz','Geld und Gold','Bücher','Pferde'],w:'Grundherrn'},
+  {type:'gap',s:'Arbeit für den Grundherrn ohne Lohn heißt ___.',opts:['Frondienst','Lehen','Bann','Turnier'],w:'Frondienst'},
+  {type:'mc',q:'Wie kam man in einen Stand?',opts:['durch die Geburt','durch eine Prüfung','durch eine Wahl','durch Geld'],w:'Stand'},
+  {type:'mc',q:'Wie viele Menschen waren Bauern?',opts:['über 90 von 100','etwa die Hälfte','10 von 100','fast niemand'],w:'Stand'}]},
+{id:'konrad',name:'Konrad',role:'Bauer',emoji:'🌾',place:'Feld',time:'11 Uhr',et:'Etappe 5',tile:[21,18],look:{c:0x6b7a3a,p:0x5a4a30,h:0x4a3020,item:'scythe'},
+ intro:['Puh, die Arbeit ist hart! Ich bin Konrad.','Wir **pflügen**, **säen** und **ernten**. Bei einer schlechten Ernte haben alle Hunger.','Zum Glück gibt es Neues: den schweren **Pflug** und die **Wassermühle** da drüben am Bach.','Und die **Dreifelderwirtschaft**: Unser Feld hat drei Teile. Ein Teil hat jedes Jahr Pause.','So gibt es mehr Essen. Manche Bauern ziehen in neue Dörfer – dort sind sie freier.'],
+ outro:'Danke für die Hilfe! Geh hinauf zum **Kloster**. Bruder Anselm schreibt dort an einem Buch.',
+ tasks:[
+  {type:'mc',q:'Was aßen die Bauern meistens?',opts:['Brei und Brot','Fleisch und Fisch','Kuchen','Obst und Eis'],w:'ernten'},
+  {type:'order',q:'Die Arbeit auf dem Feld: Was kommt zuerst?',items:['pflügen','säen','ernten'],w:'pflügen'},
+  {type:'gap',s:'Bei der Dreifelderwirtschaft hat ein Feld jedes Jahr ___.',opts:['Pause','Wasser','Besuch','Feuer'],w:'Dreifelderwirtschaft'},
+  {type:'mc',q:'Welche Erfindung half den Bauern?',opts:['die Wassermühle','das Auto','der Strom','die Dampfmaschine'],w:'Wassermühle'},
+  {type:'mc',q:'Warum zogen Bauern in neue Dörfer?',opts:['Dort hatten sie mehr Freiheit.','Dort gab es Schulen.','Dort war es wärmer.','Der König befahl es.'],w:'unfrei'}]},
+{id:'anselm',name:'Bruder Anselm',role:'Mönch',emoji:'📖',place:'Kloster',time:'12 Uhr',et:'Etappe 6',tile:[5,8],look:{c:0x5a3a22,p:0x5a3a22,h:0x7a5a3a,item:'book',robe:1},
+ intro:['Friede sei mit dir! Ich bin Bruder Anselm, ein **Mönch**.','Im **Kloster** leben wir nach der Regel **ora et labora**: Bete und arbeite!','Wir beten mehrmals am Tag – sogar nachts.','Ich kann lesen und schreiben. Ich schreibe Bücher mit der Hand ab.','Wir haben versprochen: arm leben, gehorchen und nicht heiraten.'],
+ outro:'Schwester Hildegard ist im **Kräutergarten** neben dem Kloster. Besuch sie!',
+ tasks:[
+  {type:'mc',q:'Was bedeutet „ora et labora“?',opts:['Bete und arbeite!','Iss und schlafe!','Kämpfe und siege!','Spiel und lach!'],w:'ora et labora'},
+  {type:'mc',q:'Zu welchem Stand gehört ein Mönch?',opts:['Klerus','Adel','Bauern','Bürger'],w:'Klerus'},
+  {type:'match',pairs:[['Mönch','Mann im Kloster'],['Nonne','Frau im Kloster'],['Kloster','Ort zum Beten und Arbeiten'],['abschreiben','Bücher mit der Hand kopieren']],w:'Kloster'},
+  {type:'gap',s:'Mönche versprechen: arm leben, gehorchen und nicht ___.',opts:['heiraten','beten','arbeiten','lesen'],w:'Mönch'}]},
+{id:'hilde',name:'Schwester Hildegard',role:'Nonne',emoji:'🌿',place:'Kräutergarten',time:'13 Uhr',et:'Etappe 6',tile:[11,6],look:{c:0x2a2a2a,p:0x2a2a2a,h:0xffffff,item:'herb',robe:1,veil:1},
+ intro:['Willkommen in unserem Kräutergarten! Ich bin Schwester Hildegard, eine **Nonne**.','Wir pflegen hier kranke Menschen. Kräuter helfen gegen viele Krankheiten.','Im Kloster können auch Frauen lesen und schreiben lernen. Das ist selten!','Viele Mädchen aus reichen Familien kommen ins Kloster. Gefragt werden sie oft nicht.'],
+ outro:'Geh jetzt zur **Burg**. Auf dem Burghof übt der Knappe Ulrich.',
+ tasks:[
+  {type:'mc',q:'Was machen Nonnen im Kloster auch?',opts:['Kranke pflegen','Burgen bauen','Turniere kämpfen','Abgaben eintreiben'],w:'Nonne'},
+  {type:'mc',q:'Wer lebt im Kloster?',opts:['Mönche oder Nonnen','Ritter und Knappen','Bauern und Mägde','der König'],w:'Kloster'},
+  {type:'gap',s:'Im Kloster konnte man ___ und schreiben lernen.',opts:['lesen','reiten','kämpfen','jagen'],w:'Kloster'},
+  {type:'listen',say:'Kloster',q:'Hör zu: Welches Wort hörst du?',opts:['Kloster','Kosten','Kleister','Klopfer'],w:'Kloster'}]},
+{id:'ulrich',name:'Ulrich',role:'Knappe',emoji:'⚔️',place:'Burghof',time:'14 Uhr',et:'Etappe 6',tile:[22,7],look:{c:0x2f5d3a,p:0x4a4a4a,h:0xd8b060,item:'sword'},
+ intro:['Achtung, ich übe mit dem Schwert! Ich bin Ulrich, 15 Jahre alt.','Ich will **Ritter** werden. Das geht nur, wenn man aus einer adligen Familie kommt.','Mit 7 Jahren wurde ich **Page**. Mit 14 Jahren wurde ich **Knappe**.','Mit etwa 21 Jahren werde ich zum Ritter. Das heißt **Ritterschlag**.','Die **Burg** schützt uns. Aber sie ist kalt, dunkel und eng.'],
+ outro:'Die Burgherrin Adelheid wartet im **Burgsaal**. Sie hat eine letzte Aufgabe für dich.',
+ tasks:[
+  {type:'order',q:'Wie wird man Ritter? Tippe die Stufen der Reihe nach.',items:['Page (7 Jahre)','Knappe (14 Jahre)','Ritter (ca. 21 Jahre)'],w:'Knappe'},
+  {type:'mc',q:'Zu welchem Stand gehört ein Ritter?',opts:['Adel','Klerus','Bauern','Bürger'],w:'Adel'},
+  {type:'mc',q:'Wozu war eine Burg vor allem da?',opts:['zum Schutz und zum Wohnen','zum Beten','als Markt','als Schule'],w:'Burg'},
+  {type:'gap',s:'Ein Junge, der Ritter werden will, ist mit 14 Jahren ___.',opts:['Knappe','Page','Mönch','Vasall'],w:'Knappe'},
+  {type:'mc',q:'Was ist eine Aufgabe des Adels?',opts:['kämpfen und das Land schützen','das Feld pflügen','Bücher abschreiben','Brot backen'],w:'Adel'}]},
+{id:'adel',name:'Adelheid',role:'Burgherrin',emoji:'👑',place:'Burgsaal',time:'15 Uhr',et:'Etappe 7',tile:[25,6],look:{c:0x6a2a7a,p:0x6a2a7a,h:0x8b5a2b,item:'none',dress:1,crown:1},
+ intro:['Willkommen in meinem Saal! Ich bin Adelheid, die **Burgherrin**. Ich leite den Haushalt.','Du hast heute viele Menschen getroffen. Jetzt bauen wir zusammen die **Ständepyramide**.','Ganz oben steht der König. Darunter der **Klerus** und der **Adel**. Ganz unten die Bauern.','Jeder hat seinen festen Platz – durch die Geburt. Die Kirche sagt: Gott will es so.','Aber ist das **gerecht**? Darüber denkst du gleich selbst nach.'],
+ outro:'Großartig! Dein Tag im Mittelalter ist zu Ende. Hier ist deine **Urkunde**.',
+ tasks:[
+  {type:'order',q:'Baue die Ständepyramide: Tippe von oben nach unten.',items:['König','Klerus und Adel','Bauern'],w:'Ständepyramide'},
+  {type:'match',pairs:[['Karl der Große','König / Kaiser'],['Bruder Anselm','Klerus'],['Ulrich','Adel'],['Grete','Bauern']],w:'Stand'},
+  {type:'mc',q:'Welche Gruppe war die größte?',opts:['die Bauern','der Adel','der Klerus','die Könige'],w:'Stand'},
+  {type:'mc',q:'Warum fanden viele die Ordnung damals richtig?',opts:['Die Kirche sagte: Gott will es so.','Die Bauern hatten sie gewählt.','Es stand im Grundgesetz.','Der Papst war ein Bauer.'],w:'Klerus'},
+  {type:'mc',q:'Jeder Stand braucht den anderen. Was bekommen die Bauern vom Adel?',opts:['Schutz','Bücher','Gebete','Abgaben'],w:'Adel'}]}
+];
+const GAMES=[
+ {id:'bow',name:'Bogenschießen',icon:'🎯',need:3,desc:'Tippe, wenn die Zielscheibe genau vor dem Pfeil ist. Du hast 5 Pfeile.',max:5},
+ {id:'harvest',name:'Ernte',icon:'🌾',need:5,desc:'Sammle in 20 Sekunden so viele Ähren wie möglich. Achtung: Mäuse nicht antippen!',max:25},
+ {id:'joust',name:'Ritterturnier',icon:'🐎',need:7,desc:'Tippe, wenn der Zeiger im grünen Feld ist. Das Feld wird immer kleiner. 5 Runden.',max:5}
+];
+
+/* ================= HILFEN ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,(m,t)=>GLOSS[t]?`<button class="term" data-t="${t}">${t}</button>`:`<b>${t}</b>`);
+const plain=s=>s.replace(/\*\*/g,'');
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
+const shuf2=a=>{let b;let n=0;do{b=shuffle(a);n++;}while(n<8&&b.join('|')===a.join('|'));return b;};
+let toastT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600);}
+
+/* Sprache */
+let voice=null;
+function pickVoice(){try{const v=speechSynthesis.getVoices();voice=v.find(x=>/^de/i.test(x.lang)&&/Anna|Petra|Helena|Google/i.test(x.name))||v.find(x=>/^de/i.test(x.lang))||null;}catch(e){}}
+try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice();}catch(e){}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(plain(t));u.lang='de-DE';if(voice)u.voice=voice;u.rate=.92;speechSynthesis.speak(u);}catch(e){toast('Vorlesen geht auf diesem Gerät leider nicht.');}}
+let AC=null;
+function sfx(kind){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.connect(g);g.connect(AC.destination);const t=AC.currentTime;
+ const f={ok:[660,990],no:[220,160],star:[880,1320],step:[520,520]}[kind]||[600,600];o.frequency.setValueAtTime(f[0],t);o.frequency.linearRampToValueAtTime(f[1],t+.15);o.type=kind==='no'?'sawtooth':'triangle';
+ g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.start(t);o.stop(t+.26);}catch(e){}}
+
+/* ================= SPIELSTAND ================= */
+const S={idx:0,done:{},res:{},mistakes:new Map(),answered:0,correct:0,t0:0,mg:{},unlocked:{},name:'',ended:false};
+function starsFor(id){const r=S.res[id];if(!r)return 0;const p=r.c/r.n;return p>=.9?3:p>=.6?2:p>0?1:0;}
+function totalStars(){return STATIONS.reduce((a,s)=>a+starsFor(s.id),0);}
+
+/* ================= 3D-WELT ================= */
+const W=32,H=24,T=2;
+const blocked=new Uint8Array(W*H);
+const B=(x0,z0,x1,z1)=>{for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)if(x>=0&&z>=0&&x<W&&z<H)blocked[z*W+x]=1;};
+const isB=(x,z)=>x<0||z<0||x>=W||z>=H||blocked[z*W+x]===1;
+const wx=tx=>(tx+.5)*T-W*T/2, wz=tz=>(tz+.5)*T-H*T/2;
+const tOf=v=>Math.floor((v+W*T/2)/T), tOfZ=v=>Math.floor((v+H*T/2)/T);
+/* Rand */
+B(0,0,W-1,0);B(0,H-1,W-1,H-1);B(0,0,0,H-1);B(W-1,0,W-1,H-1);
+/* Kloster */ B(2,2,7,5);
+/* Kirche */ B(13,5,15,7);
+/* Burg: Mauern mit Tor */ B(19,1,30,1);B(19,1,19,10);B(30,1,30,10);B(19,10,23,10);B(27,10,30,10);
+/* Burgsaal */ B(23,2,27,4);
+/* Bauernhaus */ B(5,12,8,14);
+/* Brunnen */ B(14,14,14,14);
+/* Bach + Mühle */ B(29,11,30,22);B(26,12,27,13);
+/* weitere Häuser */ B(9,18,11,19);B(2,17,4,19);B(10,11,11,12);
+
+let renderer,scene,camera,player,clock,ray=new THREE.Raycaster(),hits=[],people={},beam,millWheel;
+const MAT={};const mat=c=>MAT[c]||(MAT[c]=new THREE.MeshLambertMaterial({color:c}));
+function box(w,h,d,c,x,y,z,par){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);(par||scene).add(m);return m;}
+function cyl(rt,rb,h,c,x,y,z,seg,par){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||10),mat(c));m.position.set(x,y,z);(par||scene).add(m);return m;}
+function sph(r,c,x,y,z,par){const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),mat(c));m.position.set(x,y,z);(par||scene).add(m);return m;}
+function roof(w,d,h,c,x,y,z,rot){const g=new THREE.CylinderGeometry(0,1,1,4,1);const m=new THREE.Mesh(g,mat(c));m.scale.set(w*.72,h,d*.72);m.rotation.y=Math.PI/4+(rot||0);m.position.set(x,y+h/2,z);scene.add(m);return m;}
+function gable(w,d,h,c,x,y,z){const g=new THREE.CylinderGeometry(1,1,1,3,1);const m=new THREE.Mesh(g,mat(c));m.rotation.z=Math.PI/2;m.scale.set(h,w,d*.6);m.position.set(x,y+h*.45,z);scene.add(m);return m;}
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;}
+function label(text,sub){const t=tex(512,160,(x,w,h)=>{x.fillStyle='rgba(244,231,204,.95)';x.strokeStyle='#8a6a3a';x.lineWidth=6;const r=26;x.beginPath();x.moveTo(r,3);x.arcTo(w-3,3,w-3,h-3,r);x.arcTo(w-3,h-3,3,h-3,r);x.arcTo(3,h-3,3,3,r);x.arcTo(3,3,w-3,3,r);x.fill();x.stroke();
+ x.fillStyle='#3a2614';x.textAlign='center';x.font='900 58px Nunito,sans-serif';x.fillText(text,w/2,72);x.font='700 40px Nunito,sans-serif';x.fillStyle='#7a5c3c';x.fillText(sub,w/2,128);});
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));s.scale.set(3.2,1,1);s.renderOrder=5;return s;}
+function iconSprite(ch,bg){const t=tex(128,128,(x,w,h)=>{x.fillStyle=bg;x.beginPath();x.arc(64,64,58,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=8;x.stroke();x.font='72px serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText(ch,64,70);});
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));s.scale.set(1.1,1.1,1);s.renderOrder=6;return s;}
+
+function person(look,skin){const g=new THREE.Group();const sk=skin||0xf0c8a0;
+ if(look.robe||look.dress){const r=cyl(.32,.55,1.3,look.c,0,.65,0,12,g);}else{box(.18,.7,.22,look.p,-.14,.35,0,g);box(.18,.7,.22,look.p,.14,.35,0,g);cyl(.3,.36,.75,look.c,0,1.05,0,12,g);}
+ if(look.robe||look.dress)cyl(.3,.32,.5,look.c,0,1.45,0,12,g);
+ box(.14,.6,.16,look.c,-.4,1.1,0,g).rotation.z=.15;box(.14,.6,.16,look.c,.4,1.1,0,g).rotation.z=-.15;
+ sph(.26,sk,0,1.92,0,g);
+ if(look.veil){cyl(.3,.38,.5,look.h===0xffffff?0x2a2a2a:look.h,0,1.98,-.03,12,g);sph(.27,0xffffff,0,1.98,.02,g).scale.set(1,.55,.6);}
+ else{const hair=sph(.27,look.h,0,2.02,-.04,g);hair.scale.set(1,.7,1);}
+ if(look.crown){cyl(.2,.2,.14,0xd4a017,0,2.22,0,8,g);}
+ const it=look.item;
+ if(it==='sword'){box(.06,1.0,.06,0xcfd6dc,.5,1.2,.25,g).rotation.x=-.5;}
+ if(it==='shield'){const s=cyl(.35,.35,.08,0xc8962c,-.48,1.05,.18,16,g);s.rotation.x=Math.PI/2;}
+ if(it==='book'){box(.35,.45,.1,0x7a1f2b,0,1.15,.38,g);}
+ if(it==='scroll'){cyl(.07,.07,.5,0xf4e7cc,.42,.9,.25,8,g).rotation.z=Math.PI/2;}
+ if(it==='cross'){box(.06,.4,.04,0xd4a017,0,1.35,.33,g);box(.22,.06,.04,0xd4a017,0,1.45,.33,g);}
+ if(it==='basket'){cyl(.25,.18,.25,0x9a7040,.45,.85,.15,10,g);}
+ if(it==='scythe'){box(.05,1.6,.05,0x6b4a2b,.45,1.0,.1,g);box(.6,.06,.06,0xcfd6dc,.7,1.75,.1,g);}
+ if(it==='herb'){sph(.16,0x3f8f3f,.4,.95,.25,g);}
+ return g;}
+
+function tree(x,z,s){s=s||1;cyl(.15*s,.22*s,1.2*s,0x6b4a2b,x,.6*s,z,7);const c=new THREE.Mesh(new THREE.ConeGeometry(1*s,2.2*s,8),mat(Math.random()<.5?0x2f6a35:0x3a7a3c));c.position.set(x,2.1*s,z);scene.add(c);}
+function house(x0,z0,x1,z1,wall,rf,hgt){const cx=(wx(x0)+wx(x1))/2,cz=(wz(z0)+wz(z1))/2,w=(x1-x0+1)*T,d=(z1-z0+1)*T,h=hgt||2.6;
+ box(w-.2,h,d-.2,wall,cx,h/2,cz);roof(w,d,1.8,rf,cx,h,cz);box(.9,1.5,.1,0x5a3a22,cx,.75,cz+d/2-.04);return {cx,cz,w,d,h};}
+
+function build(){
+ const cv=$('cv');renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x9cc7e4);scene.fog=new THREE.Fog(0x9cc7e4,38,80);
+ camera=new THREE.PerspectiveCamera(55,1,.1,200);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x6a8a4a,.75));const sun=new THREE.DirectionalLight(0xfff1d6,.75);sun.position.set(20,40,15);scene.add(sun);
+ /* Boden */
+ const gr=new THREE.Mesh(new THREE.PlaneGeometry(W*T+60,H*T+60),mat(0x7fb05a));gr.rotation.x=-Math.PI/2;gr.name='ground';scene.add(gr);hits.push(gr);
+ const dirt=(x,z,w,d,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat(c||0xc9a76a));m.rotation.x=-Math.PI/2;m.position.set(x,.02,z);m.name='ground';scene.add(m);hits.push(m);};
+ dirt(wx(14),wz(14),12,9);dirt(wx(14),wz(10),3,8);dirt(wx(19),wz(13),12,3);dirt(wx(25),wz(11),3,4);dirt(wx(8),wz(11),14,2.6);dirt(wx(6),wz(8),3,6);dirt(wx(25),wz(6),10,8,0xb7a07a);
+ /* Felder mit Ähren (instanced) */
+ const fields=[[17,15,21,21,0xd8b95a],[22,15,27,17,0x8bbf5a],[22,19,27,21,0x9a7a4a]];
+ fields.forEach(([x0,z0,x1,z1,c])=>{const cx=(wx(x0)+wx(x1))/2,cz=(wz(z0)+wz(z1))/2;const m=new THREE.Mesh(new THREE.PlaneGeometry((x1-x0+1)*T,(z1-z0+1)*T),mat(c));m.rotation.x=-Math.PI/2;m.position.set(cx,.03,cz);m.name='ground';scene.add(m);hits.push(m);});
+ const crop=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.7,5),mat(0xe0c060),260);let k=0;const dm=new THREE.Object3D();
+ for(let z=15;z<=21;z++)for(let x=17;x<=21;x++)for(let i=0;i<7&&k<260;i++){dm.position.set(wx(x)+(Math.random()-.5)*1.8,.35,wz(z)+(Math.random()-.5)*1.8);dm.updateMatrix();crop.setMatrixAt(k++,dm.matrix);}
+ crop.count=k;scene.add(crop);
+ /* Kloster */
+ house(2,2,7,5,0xd9cfbf,0x8a4a2a,3.4);const tw=box(1.6,6,1.6,0xd9cfbf,wx(3),3,wz(3));roof(1.6,1.6,2,0x8a4a2a,wx(3),6,wz(3));
+ for(let x=9;x<=12;x++)for(let z=2;z<=4;z++){box(1.5,.25,1.5,0x6b4a2b,wx(x),.12,wz(z));sph(.35,0x3f8f3f,wx(x)-.3,.45,wz(z));sph(.3,0x5aa04a,wx(x)+.35,.4,wz(z)+.2);}
+ for(let x=8;x<=13;x++)box(T,.6,.15,0x9a7a4a,wx(x),.3,wz(1.4));
+ /* Kirche */
+ house(13,5,15,7,0xe6dccb,0x7a3a2a,3.2);box(1.4,5.5,1.4,0xe6dccb,wx(14),2.75,wz(5));roof(1.4,1.4,2.2,0x7a3a2a,wx(14),5.5,wz(5));box(.12,.9,.12,0xd4a017,wx(14),8.2,wz(5));box(.5,.12,.12,0xd4a017,wx(14),8.35,wz(5));
+ /* Burg */
+ const st=0x9a9a92,st2=0x84847c;
+ const wall=(x0,z0,x1,z1)=>{const cx=(wx(x0)+wx(x1))/2,cz=(wz(z0)+wz(z1))/2;box((x1-x0+1)*T,3.4,(z1-z0+1)*T,st,cx,1.7,cz);};
+ wall(19,1,30,1);wall(19,1,19,10);wall(30,1,30,10);wall(19,10,23,10);wall(27,10,30,10);
+ [[19,1],[30,1],[19,10],[30,10],[23,10],[27,10]].forEach(([x,z])=>{cyl(1.2,1.3,5,st2,wx(x),2.5,wz(z),10);const c=new THREE.Mesh(new THREE.ConeGeometry(1.5,2,10),mat(0x7a3a2a));c.position.set(wx(x),6,wz(z));scene.add(c);});
+ box(4.6,.6,1.6,st2,wx(25),3.9,wz(10));
+ const hall=house(23,2,27,4,0xb0aaa0,0x5a5a62,4);box(1.4,8,1.4,st2,wx(27),4,wz(2));
+ const fl=box(.05,1.2,.9,0x7a1f2b,wx(27)+.05,8.6,wz(2)+.45);box(.08,2,.08,0x555555,wx(27),8.4,wz(2));
+ /* Bauernhaus & Häuser */
+ house(5,12,8,14,0xc9a46a,0xb8903a,2.4);house(9,18,11,19,0xc4a070,0xa8843a,2.2);house(2,17,4,19,0xc9a46a,0xb8903a,2.2);house(10,11,11,12,0xb89a6a,0xa8843a,2);
+ /* Brunnen */
+ cyl(.9,.9,.8,0x8a8a82,wx(14),.4,wz(14),12);cyl(.75,.75,.82,0x3a6a9a,wx(14),.42,wz(14),12);box(.1,1.6,.1,0x6b4a2b,wx(14)-.7,1.2,wz(14));box(.1,1.6,.1,0x6b4a2b,wx(14)+.7,1.2,wz(14));roof(1.8,1.8,.7,0x8a4a2a,wx(14),2,wz(14));
+ /* Bach + Mühle */
+ const water=new THREE.Mesh(new THREE.PlaneGeometry(2*T,12*T),new THREE.MeshLambertMaterial({color:0x3f86c6}));water.rotation.x=-Math.PI/2;water.position.set((wx(29)+wx(30))/2,.05,(wz(11)+wz(22))/2);scene.add(water);
+ house(26,12,27,13,0xc4a070,0x8a4a2a,2.8);millWheel=new THREE.Group();scene.add(millWheel);millWheel.position.set(wx(28)+.3,1.6,wz(12)+1);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(1.5,.12,6,16),mat(0x6b4a2b));rim.rotation.y=Math.PI/2;millWheel.add(rim);for(let i=0;i<6;i++){const s=box(.12,3,.3,0x6b4a2b,0,0,0,millWheel);s.rotation.x=i*Math.PI/6;}
+ /* Bäume */
+ const tz=[[1,8],[1,10],[1,13],[2,21],[5,21],[8,21],[12,21],[14,21],[1,15],[16,20],[12,16],[3,10],[9,8],[17,9],[18,5],[16,2],[31,15],[28,5],[28,9]];
+ tz.forEach(([x,z])=>{if(x>0&&z>0&&x<W-1&&z<H-1){blocked[z*W+x]=1;}tree(wx(x),wz(z),.9+Math.random()*.4);});
+ for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,r=40+Math.random()*12;tree(Math.cos(a)*r*.9,Math.sin(a)*r*.7,1.2+Math.random()*.6);}
+ /* Zäune am Feld */
+ for(let x=17;x<=27;x++){box(T,.5,.1,0x8a6a3a,wx(x),.45,wz(14)-.95);}
+ /* Personen */
+ STATIONS.forEach((st,i)=>{const g=person(st.look);const[x,z]=st.tile;g.position.set(wx(x),0,wz(z));g.rotation.y=Math.atan2(wx(14)-wx(x),wz(16)-wz(z));scene.add(g);
+  const lb=label(st.name,st.place);lb.position.set(0,3.1,0);g.add(lb);const ic=iconSprite('!',' #a4161a'.trim());ic.position.set(0,3.95,0);g.add(ic);
+  const hb=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,2.6,8),new THREE.MeshBasicMaterial({visible:false}));hb.position.y=1.3;hb.userData.st=st;g.add(hb);hits.push(hb);
+  people[st.id]={g,ic,lb};});
+ /* Spieler */
+ player=person({c:0x2b6cb0,p:0x23395d,h:0x2a1a10,item:'none'});player.position.set(wx(14),0,wz(17));scene.add(player);
+ const pack=box(.4,.45,.22,0xe0a030,0,1.1,-.32,player);
+ /* Leuchtsäule */
+ beam=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,14,16,1,true),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));scene.add(beam);
+ clock=new THREE.Clock();resize();updateMarkers();
+}
+
+/* ================= STEUERUNG ================= */
+let yaw=0.0,camDist=11,path=[],target=null,joyV={x:0,y:0},keys={};
+function resize(){if(!renderer)return;const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?68:55;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);
+function bfs(sx,sz,gx,gz){if(isB(gx,gz)){/* nächstes freies Feld */let best=null,bd=1e9;for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){const x=gx+dx,z=gz+dz;if(!isB(x,z)){const d=dx*dx+dz*dz;if(d<bd){bd=d;best=[x,z];}}}if(!best)return null;[gx,gz]=best;}
+ const prev=new Int32Array(W*H).fill(-1),q=[sz*W+sx];prev[sz*W+sx]=sz*W+sx;const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+ while(q.length){const c=q.shift();const cx=c%W,cz=c/W|0;if(cx===gx&&cz===gz)break;for(const[dx,dz]of dirs){const x=cx+dx,z=cz+dz;if(isB(x,z))continue;if(dx&&dz&&(isB(cx+dx,cz)||isB(cx,cz+dz)))continue;const n=z*W+x;if(prev[n]<0){prev[n]=c;q.push(n);}}}
+ const g=gz*W+gx;if(prev[g]<0)return null;const out=[];let c=g;while(c!==sz*W+sx){out.push([wx(c%W),wz(c/W|0)]);c=prev[c];}return out.reverse();}
+function walkTo(x,z,st){const sx=tOf(player.position.x),sz=tOfZ(player.position.z);const p=bfs(sx,sz,tOf(x),tOfZ(z));if(!p){toast('Dahin kommst du nicht.');return;}path=p;target=st||null;if(!p.length&&st)tryTalk(st);}
+function nextSt(){return STATIONS[S.idx];}
+function goWay(){const st=nextSt();if(!st)return;walkTo(wx(st.tile[0]),wz(st.tile[1]),st);}
+function tryTalk(st){if(S.done[st.id]){toast(`${st.name}: „Danke nochmal für deine Hilfe!“`);return;}if(st!==nextSt()){const n=nextSt();toast(`Zuerst kommt ${n.name} (${n.place}).`);return;}openStation(st);}
+
+/* Zeigen & Tippen auf der 3D-Welt */
+const cv=$('cv');let down=null,dragged=false;
+cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,yaw};dragged=false;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x;if(Math.abs(dx)>8||Math.abs(e.clientY-down.y)>8)dragged=true;if(dragged)yaw=down.yaw-dx*.008;});
+cv.addEventListener('pointerup',e=>{if(!down)return;const wasDrag=dragged;down=null;if(wasDrag||!player)return;
+ const r=cv.getBoundingClientRect();const m=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(m,camera);const h=ray.intersectObjects(hits,false);if(!h.length)return;
+ const o=h[0].object;if(o.userData.st){const st=o.userData.st;const p=people[st.id].g.position;if(player.position.distanceTo(p)<2.6){path=[];tryTalk(st);}else walkTo(p.x,p.z,st);}else{walkTo(h[0].point.x,h[0].point.z,null);}});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if((e.key==='e'||e.key==='E')&&nearSt&&!busy())tryTalk(nearSt);});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+/* Joystick */
+const joy=$('joy'),knob=$('knob');let jid=null;
+function joySet(e){const r=joy.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const l=Math.hypot(dx,dy),mx=42;if(l>mx){dx*=mx/l;dy*=mx/l;}knob.style.transform=`translate(${dx}px,${dy}px)`;joyV={x:dx/mx,y:dy/mx};}
+joy.addEventListener('pointerdown',e=>{jid=e.pointerId;joy.setPointerCapture(jid);joySet(e);path=[];});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===jid)joySet(e);});
+const joyEnd=()=>{jid=null;joyV={x:0,y:0};knob.style.transform='';};joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+/* Minikarte */
+const mini=$('mini'),mx=mini.getContext('2d');
+function drawMini(){const w=mini.width,h=mini.height,sx=w/W,sz=h/H;mx.fillStyle='#bcd99a';mx.fillRect(0,0,w,h);
+ mx.fillStyle='#e0c88a';mx.fillRect(17*sx,15*sz,11*sx,7*sz);mx.fillStyle='#5f9fd6';mx.fillRect(29*sx,11*sz,2*sx,12*sz);
+ for(let z=0;z<H;z++)for(let x=0;x<W;x++)if(blocked[z*W+x]&&x>0&&z>0&&x<W-1&&z<H-1&&!(x>=29&&z>=11)){mx.fillStyle='#8a7a62';mx.fillRect(x*sx,z*sz,sx,sz);}
+ STATIONS.forEach((st,i)=>{const d=S.done[st.id],n=i===S.idx;mx.fillStyle=d?'#2f7a45':n?'#a4161a':'#fff';mx.beginPath();mx.arc((st.tile[0]+.5)*sx,(st.tile[1]+.5)*sz,n?9:6,0,7);mx.fill();mx.strokeStyle='#3a2614';mx.lineWidth=2;mx.stroke();});
+ if(player){const px=tOf(player.position.x)+.5,pz=tOfZ(player.position.z)+.5;mx.fillStyle='#2b6cb0';mx.beginPath();mx.arc(px*sx,pz*sz,8,0,7);mx.fill();mx.strokeStyle='#fff';mx.lineWidth=3;mx.stroke();}}
+mini.addEventListener('pointerup',e=>{const r=mini.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*W,z=(e.clientY-r.top)/r.height*H;walkTo(wx(Math.floor(x)),wz(Math.floor(z)),null);});
+
+/* ================= SCHLEIFE ================= */
+let nearSt=null;
+function busy(){return ['dlg','mg','end','start'].some(id=>$(id).classList.contains('on'));}
+function canAt(x,z){const r=.35;return !isB(tOf(x-r),tOfZ(z-r))&&!isB(tOf(x+r),tOfZ(z-r))&&!isB(tOf(x-r),tOfZ(z+r))&&!isB(tOf(x+r),tOfZ(z+r));}
+function loop(){requestAnimationFrame(loop);if(!renderer)return;const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+ if(!busy()){let mvx=joyV.x,mvz=joyV.y;if(keys['w']||keys['arrowup'])mvz-=1;if(keys['s']||keys['arrowdown'])mvz+=1;if(keys['a']||keys['arrowleft'])mvx-=1;if(keys['d']||keys['arrowright'])mvx+=1;
+  const sp=6*dt;let moving=false;
+  if(Math.hypot(mvx,mvz)>.15){path=[];target=null;const l=Math.max(1,Math.hypot(mvx,mvz));mvx/=l;mvz/=l;const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+   const dx=(rx*mvx-fx*mvz)*sp,dz=(rz*mvx-fz*mvz)*sp;const p=player.position;if(canAt(p.x+dx,p.z))p.x+=dx;if(canAt(p.x,p.z+dz))p.z+=dz;player.rotation.y=Math.atan2(dx,dz);moving=true;}
+  else if(path.length){const p=player.position,[tx,tz]=path[0];const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d<.15){path.shift();}else{const s=Math.min(sp,d);p.x+=dx/d*s;p.z+=dz/d*s;player.rotation.y=Math.atan2(dx,dz);moving=true;}
+   if(target&&p.distanceTo(people[target.id].g.position)<2.4){const st=target;path=[];target=null;const q=people[st.id].g.position;player.rotation.y=Math.atan2(q.x-p.x,q.z-p.z);tryTalk(st);}
+   if(!path.length&&target){const st=target;target=null;if(player.position.distanceTo(people[st.id].g.position)<3.2)tryTalk(st);}}
+  player.position.y=moving?Math.abs(Math.sin(t*12))*.08:0;
+  /* Kamera folgt sanft hinter der Blickrichtung */
+  if(moving&&!down)yaw+=angDiff(yaw,player.rotation.y+Math.PI)*dt*1.2;}
+ const p=player.position;camera.position.set(p.x+Math.sin(yaw)*camDist,7.5,p.z+Math.cos(yaw)*camDist);camera.lookAt(p.x,1.4,p.z);
+ /* Nähe */
+ nearSt=null;for(const st of STATIONS){if(p.distanceTo(people[st.id].g.position)<2.8){nearSt=st;break;}}$('talk').style.display=nearSt&&!busy()?'block':'none';
+ const n=nextSt();if(n){const q=people[n.id].g.position;beam.visible=true;beam.position.set(q.x,7,q.z);beam.material.opacity=.16+Math.sin(t*3)*.07;people[n.id].ic.position.y=3.95+Math.sin(t*4)*.15;}else beam.visible=false;
+ if(millWheel)millWheel.rotation.x+=dt*.8;
+ renderer.render(scene,camera);
+ if((t*10|0)%3===0)drawMini();}
+function angDiff(a,b){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;}
+$('talk').onclick=()=>{if(nearSt)tryTalk(nearSt);};
+$('bWay').onclick=()=>{goWay();toast('🧭 Ich bringe dich hin!');};
+$('bFs').onclick=()=>{try{const d=document.documentElement;if(!document.fullscreenElement){const f=d.requestFullscreen||d.webkitRequestFullscreen;const r=f&&f.call(d);if(r&&r.catch)r.catch(()=>toast('Vollbild geht hier nicht.'));if(!f)toast('Vollbild geht hier nicht.');}else document.exitFullscreen();}catch(e){toast('Vollbild geht hier nicht.');}};
+
+/* ================= HUD ================= */
+function updateMarkers(){STATIONS.forEach((st,i)=>{const P=people[st.id];if(!P)return;P.ic.visible=i===S.idx;
+  if(S.done[st.id]){P.ic.visible=true;P.ic.material.map=iconSprite('✓','#2f7a45').material.map;}});}
+function updateHud(){const n=nextSt();const secs=S.t0?Math.round((performance.now()-S.t0)/1000):0;
+ $('stat').textContent=`⭐ ${totalStars()} · ${Object.keys(S.done).length}/9 · ⏱ ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;
+ $('goal').innerHTML=n?`Nächstes Ziel: <b>${esc(n.name)}</b><small>${esc(n.place)} · ${esc(n.time)} · ${esc(n.et)}</small>`:`Geschafft!<small>Alle 9 Stationen</small>`;}
+setInterval(()=>{if(S.t0&&!S.ended)updateHud();},1000);
+function renderBonus(){$('bonus').innerHTML=GAMES.filter(g=>S.unlocked[g.id]).map(g=>`<button class="btn" data-g="${g.id}">${g.icon} ${g.name}${S.mg[g.id]!=null?' · '+S.mg[g.id]:''}</button>`).join('');}
+$('bonus').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)startGame(b.dataset.g);});
+
+/* ================= DIALOG ================= */
+let D=null;
+const dBody=$('dBody'),dNext=$('dNext');
+function openStation(st){D={st,phase:'intro',li:0,ti:0,tasks:st.tasks.map(t=>Object.assign({},t)),res:[]};path=[];
+ $('dAva').textContent=st.emoji;$('dName').textContent=st.name;$('dRole').textContent=`${st.role} · ${st.place} · ${st.time} · ${st.et}`;$('dlg').classList.add('on');renderDlg();}
+function closeDlg(){$('dlg').classList.remove('on');try{speechSynthesis.cancel();}catch(e){}}
+function speakBtn(t){return `<button class="spk" data-say="${esc(plain(t))}" aria-label="Vorlesen">🔊</button>`;}
+function progDots(){return '<div class="prog">'+D.tasks.map((t,i)=>`<i class="${i<D.ti?(D.res[i]?'ok':'no'):i===D.ti?'cur':''}"></i>`).join('')+'</div>';}
+function renderDlg(){const st=D.st;dNext.disabled=false;
+ if(D.phase==='intro'){const lines=st.intro.slice(0,D.li+1);dBody.innerHTML=lines.map((l,i)=>`<p class="say" style="${i<D.li?'opacity:.6':''}">${i===D.li?speakBtn(l)+' ':''}${md(l)}</p>`).join('')+'<div id="tipBox"></div>';
+  $('dStep').textContent=`Gespräch ${D.li+1}/${st.intro.length}`;dNext.textContent=D.li<st.intro.length-1?'Weiter ▶':'Zu den Aufgaben ▶';return;}
+ if(D.phase==='task'){renderTask();return;}
+ if(D.phase==='outro'){const c=D.res.filter(Boolean).length,n=D.tasks.length;const s=starsFor(st.id);
+  dBody.innerHTML=`<p class="stars" aria-label="${s} von 3 Sternen">${'⭐'.repeat(s)}${'☆'.repeat(3-s)}</p><p style="font-weight:800;font-size:19px;margin:0 0 10px">${c} von ${n} Aufgaben richtig!</p><p class="say">${speakBtn(st.outro)} ${md(st.outro)}</p><div id="tipBox"></div>`;
+  $('dStep').textContent=st.et+' geschafft';dNext.textContent=S.idx>=STATIONS.length?'Zur Urkunde 📜':'Weiter im Dorf ▶';}}
+function renderTask(){const t=D.tasks[D.ti];$('dStep').textContent=`Aufgabe ${D.ti+1}/${D.tasks.length}`;dNext.textContent='Weiter ▶';dNext.disabled=true;D.answered=false;D.wrong=false;
+ let h=progDots();
+ if(t.type==='mc'||t.type==='gap'||t.type==='listen'){const opts=t._o||(t._o=shuffle(t.opts));
+  const q=t.type==='gap'?t.s.replace('___','<span style="display:inline-block;min-width:90px;border-bottom:3px solid var(--red)">&nbsp;</span>'):esc(t.q);
+  h+=`<p class="q">${speakBtn(t.type==='gap'?t.s.replace('___','…'):t.q)} ${t.type==='gap'?'Ergänze die Lücke: ':''}${q}</p>`;
+  if(t.type==='listen')h+=`<p><button class="btn alt" data-say="${esc(t.say)}">🔊 Wort anhören</button></p>`;
+  h+='<div class="opts">'+opts.map((o,i)=>`<button class="opt" data-i="${i}">${esc(o)}</button>`).join('')+'</div>';}
+ else if(t.type==='match'){const R=t._r||(t._r=shuf2(t.pairs.map(p=>p[1])));h+=`<p class="q">${speakBtn('Was gehört zusammen? Tippe erst links, dann rechts.')} Was gehört zusammen? Tippe erst links, dann rechts.</p><div class="mcols"><div>${t.pairs.map((p,i)=>`<button class="opt" data-l="${i}">${esc(p[0])}</button>`).join('')}</div><div>${R.map((r,i)=>`<button class="opt" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>`;D.sel=null;D.matched=0;}
+ else if(t.type==='order'){const O=t._r||(t._r=shuf2(t.items));h+=`<p class="q">${speakBtn(t.q)} ${esc(t.q)}</p><div class="slots">${t.items.map((x,i)=>`<div class="slot" id="sl${i}"><b>${i+1}.</b></div>`).join('')}</div><div class="opts">${O.map(o=>`<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;D.pos=0;}
+ dBody.innerHTML=h+'<div id="fbBox"></div><div id="tipBox"></div>';
+ if(t.type==='listen')setTimeout(()=>say(t.say),300);}
+function feedback(ok,t){D.answered=true;const right=t.type==='match'||t.type==='order'?'':` Richtig ist: <b>${esc(t.opts[0])}</b>`;
+ const ex=GLOSS[t.w]?`<div style="font-weight:600;margin-top:6px">💡 <b>${esc(t.w)}:</b> ${esc(GLOSS[t.w])}</div>`:'';
+ $('fbBox').innerHTML=`<div class="fb ${ok?'ok':'no'}">${ok?pick(['✔ Richtig! Super!','✔ Genau so!','✔ Prima gemacht!','✔ Stimmt!']):'✘ Leider nicht ganz.'+right}${ok?'':ex}</div>`;
+ sfx(ok?'ok':'no');D.res[D.ti]=ok;S.answered++;if(ok)S.correct++;else S.mistakes.set(t.w+'|'+(t.q||t.s||''),{w:t.w,q:plain(t.q||t.s||'Was gehört zusammen?').replace('___','…'),a:t.type==='match'?t.pairs.map(p=>p[0]+' = '+p[1]).join(' · '):t.type==='order'?t.items.join(' → '):t.opts[0]});
+ dNext.disabled=false;dNext.focus();}
+const pick=a=>a[Math.random()*a.length|0];
+dBody.addEventListener('click',e=>{const sp=e.target.closest('[data-say]');if(sp){say(sp.dataset.say);return;}
+ const tm=e.target.closest('.term');if(tm){const k=tm.dataset.t;$('tipBox').innerHTML=`<div class="tip"><b>${esc(k)}:</b> ${esc(GLOSS[k])} ${speakBtn(k+'. '+GLOSS[k])}</div>`;return;}
+ if(!D||D.phase!=='task')return;const t=D.tasks[D.ti];const b=e.target.closest('.opt');if(!b||b.disabled)return;
+ if(t.type==='mc'||t.type==='gap'||t.type==='listen'){if(D.answered)return;const o=t._o[+b.dataset.i];const ok=o===t.opts[0];
+  dBody.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(t._o[+x.dataset.i]===t.opts[0])x.classList.add('ok');});if(!ok)b.classList.add('no');feedback(ok,t);}
+ else if(t.type==='match'){if(b.dataset.l!=null){dBody.querySelectorAll('[data-l]').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');D.sel=+b.dataset.l;}
+  else if(b.dataset.r!=null){if(D.sel==null){toast('Tippe zuerst ein Wort links an.');return;}const ok=t.pairs[D.sel][1]===b.dataset.r;
+   if(ok){const L=dBody.querySelector(`[data-l="${D.sel}"]`);L.classList.remove('sel');L.classList.add('ok');L.disabled=true;b.classList.add('ok');b.disabled=true;D.sel=null;D.matched++;sfx('step');if(D.matched===t.pairs.length)feedback(!D.wrong,t);}
+   else{D.wrong=true;b.classList.add('no','shake');sfx('no');setTimeout(()=>b.classList.remove('no','shake'),450);}}}
+ else if(t.type==='order'){const v=b.dataset.o;if(v===t.items[D.pos]){const s=$('sl'+D.pos);s.classList.add('f');s.innerHTML=`<b>${D.pos+1}.</b> ${esc(v)}`;b.disabled=true;b.style.visibility='hidden';D.pos++;sfx('step');if(D.pos===t.items.length)feedback(!D.wrong,t);}
+  else{D.wrong=true;b.classList.add('no','shake');sfx('no');setTimeout(()=>b.classList.remove('no','shake'),450);}}});
+dNext.onclick=()=>{if(!D)return;const st=D.st;
+ if(D.phase==='intro'){if(D.li<st.intro.length-1){D.li++;renderDlg();say(st.intro[D.li]);}else{D.phase='task';D.ti=0;renderDlg();}return;}
+ if(D.phase==='task'){if(!D.answered)return;if(D.ti<D.tasks.length-1){D.ti++;renderDlg();}else{finishStation();}return;}
+ if(D.phase==='outro'){closeDlg();if(S.idx>=STATIONS.length)endGame();}};
+function finishStation(){const st=D.st;S.res[st.id]={c:D.res.filter(Boolean).length,n:D.tasks.length};S.done[st.id]=true;S.idx++;D.phase='outro';sfx('star');
+ const fresh=GAMES.filter(g=>!S.unlocked[g.id]&&Object.keys(S.done).length>=g.need);fresh.forEach(g=>S.unlocked[g.id]=true);
+ renderDlg();say(st.outro);updateMarkers();updateHud();renderBonus();if(fresh.length)setTimeout(()=>toast(`🎁 Neues Bonus-Spiel: ${fresh[0].icon} ${fresh[0].name} (unten)`),600);}
+
+/* ================= BONUS-SPIELE ================= */
+const mgc=$('mgc'),g2=mgc.getContext('2d');let MG=null,mgRaf=0;
+function startGame(id){const gm=GAMES.find(g=>g.id===id);$('mgT').textContent=gm.icon+' '+gm.name;$('mgD').textContent=gm.desc;$('mg').classList.add('on');
+ MG={id,gm,score:0,t0:performance.now(),n:0,over:false,items:[],marker:0,dir:1,zone:.24,flash:0,msg:''};$('mgS').textContent='Tippe zum Start!';MG.started=false;cancelAnimationFrame(mgRaf);drawMG();}
+function endMG(){MG.over=true;const best=Math.max(S.mg[MG.id]||0,MG.score);S.mg[MG.id]=best;renderBonus();$('mgS').textContent=`Ergebnis: ${MG.score} · Bestwert: ${best}`;sfx('star');}
+$('mgX').onclick=()=>{$('mg').classList.remove('on');MG=null;};
+mgc.addEventListener('pointerdown',e=>{if(!MG||MG.over)return;const r=mgc.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*640,y=(e.clientY-r.top)/r.height*480;
+ if(!MG.started){MG.started=true;MG.t0=performance.now();return;}
+ if(MG.id==='bow'){const tx=MG.tx;const d=Math.abs(tx-320);MG.n++;const pts=d<22?2:d<55?1:0;MG.score+=pts>0?1:0;MG.msg=pts===2?'Volltreffer!':pts?'Treffer!':'Daneben!';MG.flash=1;MG.arrowX=tx;sfx(pts?'ok':'no');if(MG.n>=5)endMG();}
+ if(MG.id==='harvest'){let hit=false;MG.items=MG.items.filter(it=>{if(!hit&&Math.hypot(it.x-x,it.y-y)<44){hit=true;if(it.mouse){MG.score=Math.max(0,MG.score-2);MG.msg='Autsch, eine Maus! −2';sfx('no');}else{MG.score++;sfx('step');}return false;}return true;});}
+ if(MG.id==='joust'){const inZ=Math.abs(MG.marker-.5)<MG.zone/2;MG.n++;if(inZ){MG.score++;MG.msg='Treffer! Der Gegner fällt vom Pferd!';sfx('ok');}else{MG.msg='Daneben!';sfx('no');}MG.zone=Math.max(.06,MG.zone*.78);MG.flash=1;if(MG.n>=5)endMG();}});
+function drawMG(){if(!MG)return;mgRaf=requestAnimationFrame(drawMG);const t=(performance.now()-MG.t0)/1000,c=g2;c.clearRect(0,0,640,480);
+ c.fillStyle='#bfe0f5';c.fillRect(0,0,640,300);c.fillStyle='#7fb05a';c.fillRect(0,300,640,180);c.textAlign='center';c.textBaseline='middle';
+ if(MG.id==='bow'){MG.tx=MG.over?MG.tx:320+Math.sin(t*(1.6+MG.n*.35))*230;c.fillStyle='#6b4a2b';c.fillRect(MG.tx-6,200,12,110);[[60,'#fff'],[46,'#a4161a'],[30,'#fff'],[15,'#a4161a']].forEach(([r,col])=>{c.fillStyle=col;c.beginPath();c.arc(MG.tx,170,r,0,7);c.fill();});
+  c.strokeStyle='#3a2614';c.lineWidth=5;c.beginPath();c.moveTo(320,470);c.lineTo(320,380);c.stroke();c.fillStyle='#3a2614';c.beginPath();c.moveTo(310,385);c.lineTo(330,385);c.lineTo(320,365);c.fill();
+  c.fillStyle='#3a2614';c.font='800 22px Nunito';c.fillText(`Pfeil ${Math.min(MG.n+1,5)} von 5 · Treffer: ${MG.score}`,320,30);}
+ if(MG.id==='harvest'){if(MG.started&&!MG.over){if(t>20){endMG();}else if(!MG.last||t-MG.last>.55){MG.last=t;MG.items.push({x:60+Math.random()*520,y:330+Math.random()*120,b:t,mouse:Math.random()<.18});}
+   MG.items=MG.items.filter(it=>t-it.b<1.5);}
+  c.font='54px serif';MG.items.forEach(it=>c.fillText(it.mouse?'🐭':'🌾',it.x,it.y));c.fillStyle='#3a2614';c.font='800 22px Nunito';c.fillText(MG.started?`Ähren: ${MG.score} · Zeit: ${Math.max(0,20-t|0)} s`:'Tippe zum Start!',320,30);}
+ if(MG.id==='joust'){if(!MG.over&&MG.started){MG.marker+=MG.dir*.012*(1+MG.n*.15);if(MG.marker>1||MG.marker<0){MG.dir*=-1;MG.marker=Math.max(0,Math.min(1,MG.marker));}}
+  const x0=60,w=520,y=380;c.fillStyle='#fff';c.fillRect(x0,y,w,40);c.fillStyle='#2f7a45';c.fillRect(x0+w*(.5-MG.zone/2),y,w*MG.zone,40);c.strokeStyle='#3a2614';c.lineWidth=3;c.strokeRect(x0,y,w,40);
+  c.fillStyle='#a4161a';c.fillRect(x0+w*MG.marker-4,y-10,8,60);c.font='120px serif';c.fillText('🏇',200,230);c.save();c.scale(-1,1);c.fillText('🏇',-440,230);c.restore();
+  c.fillStyle='#3a2614';c.font='800 22px Nunito';c.fillText(MG.started?`Runde ${Math.min(MG.n+1,5)} von 5 · Treffer: ${MG.score}`:'Tippe zum Start!',320,30);}
+ if(MG.msg&&MG.flash>0){c.fillStyle=`rgba(58,38,20,${Math.min(1,MG.flash)})`;c.font='900 30px Nunito';c.fillText(MG.msg,320,90);MG.flash-=.01;}
+ if(MG.over){c.fillStyle='rgba(244,231,204,.92)';c.fillRect(120,150,400,120);c.fillStyle='#a4161a';c.font='900 34px Nunito';c.fillText(`Ergebnis: ${MG.score}`,320,195);c.fillStyle='#3a2614';c.font='700 20px Nunito';c.fillText('Tippe „Zurück ins Dorf“',320,238);}}
+
+/* ================= URKUNDE ================= */
+function endGame(){S.ended=true;const secs=Math.round((performance.now()-S.t0)/1000);const pct=Math.round(100*S.correct/Math.max(1,S.answered));
+ const lv=pct>=90?['Gold','Meister-Siegel','#c8962c','Großartig! Du kennst dich im Mittelalter richtig gut aus.']:pct>=70?['Silber','Gesellen-Siegel','#8a8a92','Sehr gut! Übe die Wörter unten noch einmal.']:pct>=50?['Bronze','Lehrlings-Siegel','#a0623a','Gut gemacht! Schau dir die Wörter unten noch einmal an.']:['','Weiter üben','#7a5c3c','Du schaffst das! Lies die Wörter unten und spiel noch einmal.'];
+ const d=new Date();const date=`${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}`;
+ const rows=STATIONS.map(st=>{const r=S.res[st.id]||{c:0,n:st.tasks.length};return `<tr><td>${esc(st.et)}</td><td>${esc(st.name)}</td><td class="n">${r.c}/${r.n}</td><td class="n">${'⭐'.repeat(starsFor(st.id))}</td></tr>`;}).join('');
+ const mis=[...S.mistakes.values()];
+ const rev=mis.length?`<h3 style="margin:16px 0 4px">📖 Diese Wörter übst du noch</h3><ul class="rev">${mis.map(m=>`<li><b>${esc(m.w)}</b>${GLOSS[m.w]?': '+esc(GLOSS[m.w]):''}<br><span class="muted">${esc(m.q)} → ${esc(m.a)}</span></li>`).join('')}</ul>`:'<p style="font-weight:800">🎉 Kein einziger Fehler – Respekt!</p>';
+ const bon=GAMES.filter(g=>S.mg[g.id]!=null).map(g=>`${g.icon} ${g.name}: ${S.mg[g.id]}`).join(' · ');
+ $('endBody').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px"><div style="flex:1"><h1 style="font-family:'Uncial Antiqua',serif;color:#a4161a;font-weight:400;margin:0;font-size:clamp(30px,6vw,44px)">Urkunde</h1>
+ <p style="margin:4px 0 0;font-size:18px">Hiermit wird bestätigt, dass <b style="font-size:22px">${esc(S.name||'die Zeitreisende Person')}</b> am ${date} das Dorf Hohenbach im Jahr 1150 besucht hat.</p></div>
+ <div class="seal" style="background:${lv[2]}">${lv[0]?lv[0]+'<br>':''}${lv[1]}</div></div>
+ <p style="font-size:19px;font-weight:800;margin:14px 0 4px">${S.correct} von ${S.answered} Aufgaben richtig (${pct} %) · ⭐ ${totalStars()} von 27 · ⏱ ${Math.floor(secs/60)} Min. ${secs%60} s</p><p style="margin:0">${lv[3]}</p>
+ <table class="r"><thead><tr><th>Etappe</th><th>Person</th><th class="n">Richtig</th><th class="n">Sterne</th></tr></thead><tbody>${rows}</tbody></table>
+ ${bon?`<p style="font-weight:700">🎁 Bonus-Spiele: ${bon}</p>`:''}${rev}
+ <div style="margin-top:16px;padding:12px 14px;border:2px solid #a4161a;border-radius:12px;background:#fff8e6"><b>✍️ Zum Weiterdenken (ins Heft):</b> Hatte im Mittelalter jeder Mensch seinen festen Platz – und war das gerecht?<br>💬 <i>Ich finde, die Ordnung war …, weil …</i></div>
+ <div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#d8f0d8;color:#1f4d2a"><b>📸 Abgabe:</b> Mach einen Screenshot von dieser Urkunde und lade ihn in TaskCards hoch: grüne Spalte <b>„📤 ABGABEN Zeitreise“</b> → ⊕ → Titel: <b>Zeitreise – ${esc(S.name||'Vorname')}</b></div>
+ <p class="row" style="margin-top:16px">${GAMES.map(g=>`<button class="btn alt" data-g2="${g.id}">${g.icon} ${g.name}</button>`).join('')}<button class="btn" id="again">Nochmal spielen ↻</button></p>`;
+ $('end').classList.add('on');confetti();
+ $('again').onclick=()=>location.reload();
+ $('endBody').querySelectorAll('[data-g2]').forEach(b=>b.onclick=()=>{$('end').classList.remove('on');GAMES.forEach(g=>S.unlocked[g.id]=true);renderBonus();startGame(b.dataset.g2);$('mgX').onclick=()=>{$('mg').classList.remove('on');MG=null;endGame();};});}
+function confetti(){const n=60;for(let i=0;i<n;i++){const e=document.createElement('div');e.textContent=pick(['✦','⭐','✧','❖']);e.style.cssText=`position:fixed;z-index:40;left:${Math.random()*100}vw;top:-30px;font-size:${16+Math.random()*16}px;color:${pick(['#c8962c','#a4161a','#2f7a45'])};pointer-events:none;transition:transform 2.6s ease-in,opacity 2.6s`;document.body.appendChild(e);
+ requestAnimationFrame(()=>{e.style.transform=`translate(${(Math.random()-.5)*200}px,${innerHeight+60}px) rotate(${Math.random()*720}deg)`;e.style.opacity='0.2';});setTimeout(()=>e.remove(),2800);}}
+
+/* ================= START ================= */
+$('bTest').onclick=()=>{sfx('ok');say('Hallo! So klingt das Vorlesen. Viel Spaß im Mittelalter!');};
+$('bGo').onclick=()=>{if(typeof THREE==='undefined'){$('loadMsg').textContent='Die 3D-Grafik konnte nicht geladen werden. Bitte Seite neu laden oder einen anderen Browser nehmen.';return;}
+ S.name=$('nm').value.trim().slice(0,24);try{sfx('step');speechSynthesis&&speechSynthesis.getVoices();}catch(e){}
+ try{if(!renderer)build();}catch(e){$('loadMsg').textContent='Die 3D-Grafik startet auf diesem Gerät nicht. Bitte einen aktuellen Browser nehmen.';return;}
+ $('start').classList.remove('on');$('hud').classList.add('on');$('joy').classList.add('on');S.t0=performance.now();updateHud();resize();
+ setTimeout(()=>{toast('🧭 Tipp: Der Kompass oben bringt dich zur nächsten Person.');},1200);};
+if(typeof THREE==='undefined'){addEventListener('load',()=>{if(typeof THREE==='undefined')$('loadMsg').textContent='Die 3D-Grafik konnte nicht geladen werden. Bitte Internet prüfen und neu laden.';});}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
